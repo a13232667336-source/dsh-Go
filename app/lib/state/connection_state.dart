@@ -452,7 +452,7 @@ class RemoteConnectionController extends AsyncNotifier<HostConnection?> {
     final r = ref;
     final link = r.watch(hostLinkProvider(host));
     if (link == null) return null;
-    // Resume heal: coming back from background (especially on iOS, where the
+    // Resume heal: coming back from background (v2 build trigger) (especially on iOS, where the
     // OS froze the sockets while suspended) can leave the gateway link stuck
     // reconnecting with handshake timeouts until the whole app is restarted.
     // A few seconds after a resume, if this link is still not up, rebuild the
