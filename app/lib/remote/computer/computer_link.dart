@@ -470,6 +470,14 @@ class ComputerLink implements HostLink {
     _address = null;
     _road.dropAgents();
     _road.dropDsh();
+    // Drop the cached DshClient too. Reusing one across a lost link can leave
+    // the next reconnect hanging on a mux that never becomes ready (the app
+    // then reports HTTP errors from the engine until a fresh login).
+    final stale = _client;
+    _client = null;
+    _clientKey = null;
+    _hasDsh = false;
+    if (stale != null) unawaited(stale.close().catchError((Object _) {}));
   }
 
   void _lost(HostLinkError reason) {
