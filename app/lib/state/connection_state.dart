@@ -452,6 +452,21 @@ class RemoteConnectionController extends AsyncNotifier<HostConnection?> {
     final r = ref;
     final link = r.watch(hostLinkProvider(host));
     if (link == null) return null;
+    // Resume heal: coming back from background (especially on iOS, where the
+    // OS froze the sockets while suspended) can leave the gateway link stuck
+    // reconnecting with handshake timeouts until the whole app is restarted.
+    // A few seconds after a resume, if this link is still not up, rebuild the
+    // link from scratch — the same effect as force-quitting and reopening.
+    final resumeHeal = r.read(networkKicksProvider).listen((_) {
+      Future<void>.delayed(const Duration(seconds: 8), () {
+        if (!r.mounted) return;
+        final phase = link.status.phase;
+        if (phase == HostLinkPhase.reconnecting || phase == HostLinkPhase.failed) {
+          r.invalidate(hostLinkProvider(host));
+        }
+      });
+    });
+    r.onDispose(() => unawaited(resumeHeal.cancel()));
     var name = r.read(hostNameProvider(host));
 
     HostConnection wrap(DshClient client) => HostConnection(
