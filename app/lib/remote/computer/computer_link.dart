@@ -605,7 +605,8 @@ class ComputerLink implements HostLink {
     _probe?.cancel();
     await _kickSub?.cancel();
     await _muxSub?.cancel();
-    await _road.close();
+    // The road is owned by computerRoadProvider (closed on its dispose); closing it
+    // here poisoned shared GatewayRoad instances for the next link (road closed after dial).
     _agents?.close();
     _agents = null;
     final client = _client;
