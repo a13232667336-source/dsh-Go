@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:dsh_remote/dsh_remote.dart';
 
+import '../app_monitor.dart';
 import '../ssh/local_forward.dart';
 import '../ssh/ssh_transport.dart' show TunnelChannel;
 
@@ -111,9 +112,17 @@ class GatewayRoad implements ComputerRoad {
 
   @override
   Future<AgentsAddress> connectAgents() async {
-    final session = await _dial();
+    final GatewaySession session;
+    try {
+      session = await _dial();
+    } catch (e) {
+      AppMonitor.trace('road', 'dial FAIL ${e.runtimeType} $e');
+      rethrow;
+    }
+    AppMonitor.trace('road', 'dial ok path=${session.initialPath} sessionClosed=${session.closed}');
     if (_closed) {
       await session.close();
+      AppMonitor.trace('road', 'connectAgents: road closed after dial');
       throw const GatewayException('closed');
     }
     _session = session;
@@ -126,7 +135,9 @@ class GatewayRoad implements ComputerRoad {
     if (!_ready.isCompleted) _ready.complete(session);
     _watchSession(session);
     final forwarder = _agents ??= await LocalForwarder.bind(() => _open('agents'));
+    AppMonitor.trace('road', 'agents forwarder port=${forwarder.port}');
     if (_closed || !identical(_session, session) || session.closed) {
+      AppMonitor.trace('road', 'connectAgents: bad state closed=$_closed same=${identical(_session, session)} sessionClosed=${session.closed}');
       throw const GatewayException('closed');
     }
     final canUpgrade =
@@ -222,11 +233,13 @@ class GatewayRoad implements ComputerRoad {
       _deferredBreak ??= reason;
       return;
     }
+    AppMonitor.trace('road', 'ended: ${reason.code} ${reason.message}');
     _finishEnded(session, reason);
   }
 
   void _finishEnded(GatewaySession session, GatewayException reason) {
     if (!identical(_session, session) || _closed) return;
+    AppMonitor.trace('road', 'session ended: ${reason.code} ${reason.message}');
     _session = null;
     _path = null;
     _pendingUpgrade = null;
@@ -238,9 +251,14 @@ class GatewayRoad implements ComputerRoad {
 
   /// Waits (bounded) for a live session: the sockets a reader opens while it reconnects.
   Future<TunnelChannel> _open(String service) async {
-    final session = _session ?? await _ready.future.timeout(const Duration(seconds: 20));
-    if (session.closed) throw const GatewayException('closed');
-    return GatewayTunnel(session.open(service));
+    try {
+      final session = _session ?? await _ready.future.timeout(const Duration(seconds: 20));
+      if (session.closed) throw const GatewayException('closed');
+      return GatewayTunnel(session.open(service));
+    } catch (e) {
+      AppMonitor.trace('road', 'open($service) FAIL ${e.runtimeType} $e sessionNull=${_session == null}');
+      rethrow;
+    }
   }
 
   @override
@@ -252,6 +270,7 @@ class GatewayRoad implements ComputerRoad {
   @override
   Future<void> close() async {
     _closed = true;
+    AppMonitor.trace('road', 'close');
     final session = _session;
     _session = null;
     _path = null;
