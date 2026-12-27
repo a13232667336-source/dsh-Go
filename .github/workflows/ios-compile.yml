@@ -55,7 +55,7 @@ jobs:
           python3 -B tooling/ios/test-channel-contract.py -v
 
   compile:
-    if: ${{ !inputs.regression_only && !inputs.archive_only }}
+    if: ${{ false }} # temporarily disabled: single macOS runner goes to the engine job (IPA)
     runs-on: macos-26
     timeout-minutes: 90
     env:
