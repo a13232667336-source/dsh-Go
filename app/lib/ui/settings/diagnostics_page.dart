@@ -118,6 +118,7 @@ class DiagnosticsPage extends ConsumerWidget {
           ),
         ),
         'recent': AppMonitor.recent,
+        'trace': AppMonitor.traceTail(80),
       };
       AppMonitor.report('manual_diagnostic', data, throttle: false);
       showBriefNotice(context, '诊断已发往云悠（联网即送）');
