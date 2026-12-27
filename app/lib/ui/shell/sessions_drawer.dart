@@ -20,7 +20,6 @@ import '../../runtime/runtime_state.dart';
 import '../../runtime/local_footprint.dart';
 import '../../state/agent_backend_state.dart';
 import '../../state/bots_state.dart';
-import '../../remote/app_monitor.dart';
 import '../../state/connection_state.dart';
 import '../../state/engine_control.dart';
 import '../../state/hosts_state.dart';
@@ -1081,37 +1080,6 @@ class _RemoteEmptyState extends ConsumerWidget {
     );
     void retry() => ref.read(remoteConnectionProvider(host).notifier).retry();
 
-    void sendDiagnosis() {
-      final err = status.error;
-      AppMonitor.report(
-        'manual_diagnostic',
-        <String, Object?>{
-          'hostKind': host.kind.name,
-          'hostName': name,
-          'phase': status.phase.name,
-          'step': status.step?.name,
-          'attempt': status.attempt,
-          'errorKind': err?.kind.name,
-          'message': err?.message,
-          'detail': err?.detail,
-          'completed': status.completed.map((s) => s.name).join(','),
-          'recent': AppMonitor.recent,
-        },
-        throttle: false,
-      );
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(content: Text('诊断已记录，联网后自动发给助手')),
-      );
-    }
-
-    Widget actions({String? retryLabel}) => Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        OutlinedButton(onPressed: retry, child: Text(retryLabel ?? l10n.commonRetry)),
-        const SizedBox(height: 6),
-        TextButton(onPressed: sendDiagnosis, child: const Text('发送诊断给助手')),
-      ],
-    );
     final effectivePhase =
         status.phase == HostLinkPhase.idle && liveConnected ? HostLinkPhase.connected : status.phase;
     final view = switch (effectivePhase) {
@@ -1126,14 +1094,16 @@ class _RemoteEmptyState extends ConsumerWidget {
         icon: AppIcons.disconnected,
         title: l10n.shellHostUnreachable(name),
         message: status.error?.message ?? l10n.commonConnectionFailed,
-        action: actions(),
+        actionLabel: status.error?.retryable ?? true ? l10n.commonRetry : null,
+        onAction: retry,
       ),
       HostLinkPhase.reconnecting => EmptyView(
         compact: true,
         icon: AppIcons.reconnecting,
         title: l10n.shellHostReconnecting(name),
         message: status.error?.message,
-        action: actions(retryLabel: l10n.shellRetryNow),
+        actionLabel: l10n.shellRetryNow,
+        onAction: retry,
       ),
       _ => EmptyView(
         compact: true,
