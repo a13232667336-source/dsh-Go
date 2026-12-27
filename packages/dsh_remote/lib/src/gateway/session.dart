@@ -13,6 +13,15 @@ import '../transport/peer_connection.dart';
 import '../util/bytes.dart';
 import 'channel.dart';
 
+/// Diagnostics sink wired by the app (AppMonitor.trace). Never throws.
+void Function(String message)? gatewayTrace;
+
+void gatewayTraceLog(String message) {
+  try {
+    gatewayTrace?.call(message);
+  } catch (_) {}
+}
+
 const _prologue = 'dsh-go-gateway/1';
 final _iceServerScheme = RegExp(r'^(stuns?|turns?):', caseSensitive: false);
 
@@ -287,7 +296,10 @@ class GatewaySession {
 
   /// Opens a stream to [service]: `agents`, `dsh` or `hive`.
   GatewayStream open(String service) {
-    if (_closed) throw const GatewayException('closed');
+    if (_closed) {
+      gatewayTraceLog('session.open($service) on CLOSED session');
+      throw const GatewayException('closed');
+    }
     final stream = GatewayStream._(this, _nextId, service);
     _nextId += 2;
     _streams[stream.id] = stream;
@@ -297,6 +309,7 @@ class GatewaySession {
 
   Future<void> close() async {
     if (_closed) return;
+    gatewayTraceLog('session.close() called');
     _finish(null);
     await _channel.close();
   }
@@ -317,8 +330,12 @@ class GatewaySession {
     _dead?.cancel();
     _dead = null;
     _idle = Timer(_timings.pingAfter, () {
+      gatewayTraceLog('pingAfter timer -> send ping');
       _send(_Frame.ping, 0);
-      _dead = Timer(_timings.deadAfter, () => _finish(const GatewayException('timeout', 'the host went quiet')));
+      _dead = Timer(_timings.deadAfter, () {
+        gatewayTraceLog('deadAfter timer -> host quiet');
+        _finish(const GatewayException('timeout', 'the host went quiet'));
+      });
     });
   }
 
@@ -361,6 +378,7 @@ class GatewaySession {
   void _finish(GatewayException? reason) {
     if (_closed) return;
     _closed = true;
+    gatewayTraceLog('session._finish reason=${reason?.code} ${reason?.message ?? ''}');
     _idle?.cancel();
     _dead?.cancel();
     for (final stream in [..._streams.values]) {
