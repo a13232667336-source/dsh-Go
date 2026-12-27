@@ -452,6 +452,20 @@ class RemoteConnectionController extends AsyncNotifier<HostConnection?> {
     final r = ref;
     final link = r.watch(hostLinkProvider(host));
     if (link == null) return null;
+    // Resume heal: coming back from background or switching networks can leave the
+    // gateway link stuck reconnecting forever (each redial handshakes but the local
+    // forwarder is dead). A few seconds after a network kick, if this link is still
+    // not up, rebuild the link from scratch -- same effect as force-quitting and reopening.
+    final resumeHeal = r.read(networkKicksProvider).listen((_) {
+      Future<void>.delayed(const Duration(seconds: 8), () {
+        if (!r.mounted) return;
+        final phase = link.status.phase;
+        if (phase == HostLinkPhase.reconnecting || phase == HostLinkPhase.failed) {
+          r.invalidate(hostLinkProvider(host));
+        }
+      });
+    });
+    r.onDispose(() => unawaited(resumeHeal.cancel()));
     var name = r.read(hostNameProvider(host));
 
     HostConnection wrap(DshClient client) => HostConnection(
