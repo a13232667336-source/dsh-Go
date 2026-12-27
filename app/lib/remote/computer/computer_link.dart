@@ -205,9 +205,10 @@ class ComputerLink implements HostLink {
 
     at(HostLinkStep.connect);
     final AgentsAddress address;
+    final dialWatch = Stopwatch()..start();
     try {
       address = await _road.connectAgents();
-      AppMonitor.trace('link', 'connectAgents ok ${address.uri}');
+      AppMonitor.trace('link', 'connectAgents ok ${address.uri} in ${dialWatch.elapsedMilliseconds}ms');
     } on GatewayException catch (e) {
       AppMonitor.trace('link', 'connectAgents FAIL ${e.runtimeType} ${e.code} ${e.message}');
       throw _roadError(e);
@@ -454,8 +455,9 @@ class ComputerLink implements HostLink {
       await agents.agentHostPing(timeout: timeout);
       _missed = 0;
       return true;
-    } catch (_) {
+    } catch (e) {
       _missed++;
+      AppMonitor.trace('link', 'ping FAIL missed=$_missed timeout=${timeout.inMilliseconds}ms $e');
       if (_missed >= 2 && identical(agents, _agents)) {
         _lost(HostLinkError(HostLinkErrorKind.unreachable, appL10n.computerErrUnreachable(_label), retryable: true));
       }
@@ -499,6 +501,7 @@ class ComputerLink implements HostLink {
 
   /// Reconnect loop with backoff. Resolves with the (possibly new) client.
   Future<DshClient> _recover(HostLinkError reason) {
+    AppMonitor.trace('link', 'recover() kind=${reason.kind.name} detail=${reason.detail ?? ''}');
     final pending = _recovery;
     if (pending != null) return pending;
     final result = Completer<DshClient>();
@@ -558,6 +561,7 @@ class ComputerLink implements HostLink {
   @override
   void kick() {
     if (_closed) return;
+    AppMonitor.trace('link', 'kick phase=${_status.phase.name}');
     switch (_status.phase) {
       case HostLinkPhase.connected:
         // The network may have changed under the gateway: a quick question tells whether it survived.
