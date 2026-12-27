@@ -151,9 +151,9 @@ class GatewayTimings {
 
 enum _Frame { open, data, end, reset, credit, ping, pong }
 
-const _initialCredit = 256 << 10;
-const _chunk = 16 << 10;
-const _creditBatch = 32 << 10;
+const _initialCredit = 2048 << 10;
+const _chunk = 32 << 10;
+const _creditBatch = 256 << 10;
 
 class GatewaySession {
   GatewaySession._(this._channel, this._noise, this._timings, this.host);
