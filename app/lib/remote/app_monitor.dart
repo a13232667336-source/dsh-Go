@@ -149,3 +149,5 @@ class AppMonitor {
     });
   }
 }
+
+// ci retrigger after macOS runner-capacity cancellation (2026-12-27)
