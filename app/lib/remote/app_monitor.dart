@@ -22,6 +22,18 @@ class AppMonitor {
   static List<Map<String, Object?>> get recent => List<Map<String, Object?>>.unmodifiable(_recent);
   static int get pending => _queue.length;
 
+  static final List<String> _trace = <String>[];
+  static List<String> get traceLog => List<String>.unmodifiable(_trace);
+  static List<String> traceTail([int n = 80]) => _trace.length <= n ? List<String>.of(_trace) : _trace.sublist(_trace.length - n);
+
+  static void trace(String tag, String message) {
+    try {
+      final t = DateTime.now().toUtc().toIso8601String();
+      _trace.add('$t [$tag] $message');
+      if (_trace.length > 150) _trace.removeRange(0, _trace.length - 150);
+    } catch (_) {}
+  }
+
   static void report(String event, Map<String, Object?> data, {bool throttle = true}) {
     try {
       final now = DateTime.now();
@@ -36,9 +48,10 @@ class AppMonitor {
         'platform': Platform.operatingSystem,
         'osVersion': Platform.operatingSystemVersion,
         'hostname': Platform.localHostname,
+        'trace': traceTail(60),
         ...data,
       };
-      final stored = <String, Object?>{'event': event, 'at': entry['at'], ...data}..remove('recent');
+      final stored = <String, Object?>{'event': event, 'at': entry['at'], ...data}..remove('recent')..remove('trace');
       _recent.add(stored);
       if (_recent.length > 40) _recent.removeRange(0, _recent.length - 40);
       _queue.add(jsonEncode(entry));
