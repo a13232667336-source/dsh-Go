@@ -839,7 +839,7 @@ class ChatController extends Notifier<ChatState> {
     final client = _client;
     final listener = _listenOwner;
     if (client == null) return false;
-    final ready = await _syncReady.future.timeout(const Duration(seconds: 10), onTimeout: () => false);
+    final ready = await _syncReady.future.timeout(const Duration(seconds: 60), onTimeout: () => false);
     if (!owner.mounted ||
         !identical(client, _client) ||
         !identical(listener, _listenOwner) ||
@@ -867,7 +867,7 @@ class ChatController extends Notifier<ChatState> {
     return _resyncFuture = (() async {
       try {
         return await ready.timeout(
-              const Duration(seconds: 10),
+              const Duration(seconds: 60),
               onTimeout: () {
                 if (owner.mounted && identical(client, _client) && identical(listener, _listenOwner)) {
                   _listenOwner = Object();
