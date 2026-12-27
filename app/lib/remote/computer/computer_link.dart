@@ -207,16 +207,21 @@ class ComputerLink implements HostLink {
     final AgentsAddress address;
     try {
       address = await _road.connectAgents();
+      AppMonitor.trace('link', 'connectAgents ok ${address.uri}');
     } on GatewayException catch (e) {
+      AppMonitor.trace('link', 'connectAgents FAIL ${e.runtimeType} ${e.code} ${e.message}');
       throw _roadError(e);
     }
     _checkOpen();
     final agents = address.connect();
     try {
       at(HostLinkStep.startDsh, detail: appL10n.remoteCheckingDsh);
+      AppMonitor.trace('link', 'agentHostPing start ${address.uri}');
       try {
         await agents.agentHostPing();
+        AppMonitor.trace('link', 'agentHostPing ok');
       } on DshException catch (e) {
+        AppMonitor.trace('link', 'agentHostPing FAIL ${e.runtimeType}: $e');
         throw HostLinkError(
           HostLinkErrorKind.unreachable,
           appL10n.computerErrUnreachable(_label),
@@ -525,6 +530,7 @@ class ComputerLink implements HostLink {
             nextRetryAt: DateTime.now().add(delay),
           ),
         );
+        AppMonitor.trace('link', 'recovery attempt=${_backoff.attempt} delay=${delay.inMilliseconds}ms last=${last.kind.name} detail=${last.detail ?? ''}');
         await _delay.wait(delay);
         if (_closed) break;
         try {
