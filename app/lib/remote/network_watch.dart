@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+
+import 'app_monitor.dart';
 import 'package:flutter/widgets.dart';
 
 /// Moments worth re-checking remote links: the network changed (Wi-Fi ↔
@@ -23,12 +25,16 @@ Stream<void> networkKicks() {
           if (previous == null) return;
           // Coming back online, or switching networks: either way sockets that
           // were bound to the old interface are dead.
+          AppMonitor.trace('net', 'connectivity -> $results');
           if (!results.contains(ConnectivityResult.none)) controller.add(null);
         }, onError: (_) {});
       } catch (_) {
         // No plugin (tests, desktop without NetworkManager): resume-only.
       }
-      lifecycle = AppLifecycleListener(onResume: () => controller.add(null));
+      lifecycle = AppLifecycleListener(onResume: () {
+        AppMonitor.trace('net', 'resume');
+        controller.add(null);
+      });
     },
     onCancel: () {
       unawaited(connectivity?.cancel());
