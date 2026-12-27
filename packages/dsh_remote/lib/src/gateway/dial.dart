@@ -98,6 +98,7 @@ class GatewayDialer {
   }) async {
     final relay = target.relay?.trim();
     final hasRelay = relay != null && relay.isNotEmpty;
+    gatewayTraceLog('dial() hasRelay=$hasRelay addrs=${target.addresses.length}');
 
     if (!hasRelay) {
       final win = await _dialLan(target, pair: pair, isCancelled: () => false);
@@ -204,6 +205,7 @@ class GatewayDialer {
   }) async {
     final tried = <String>{};
     Object? last;
+    gatewayTraceLog('lan dial start addrs=${target.addresses.length}');
 
     Future<_DialWin?> through(String address) async {
       if (isCancelled() || !tried.add(address)) return null;
@@ -239,8 +241,10 @@ class GatewayDialer {
           unawaited(session.close());
           return null;
         }
+        gatewayTraceLog('lan $address OK');
         return (session: session, path: GatewayPath.lan, address: address);
       } on GatewayException catch (error) {
+        gatewayTraceLog('lan $address FAIL ${error.code} ${error.message}');
         if (committed) rethrow;
         if (error.code == 'cancelled') return null;
         // Another process on that address, or one that does not know us any more: not a
@@ -249,6 +253,7 @@ class GatewayDialer {
         last = error;
       } on Object catch (error) {
         if (committed) rethrow;
+        gatewayTraceLog('lan $address ERR $error');
         last = error;
       } finally {
         if (channel != null) onChannelSettled?.call(channel);
@@ -281,7 +286,9 @@ class GatewayDialer {
     bool Function(GatewayByteChannel channel)? canCommit,
   }) async {
     if (isCancelled()) return null;
+    gatewayTraceLog('relay dial start $relayUrl');
     final channel = await _relayConnector(relayUrl, target.key, auth: target.relayToken, timeout: relayTimeout);
+    gatewayTraceLog('relay channel up');
     if (isCancelled()) {
       channel.destroy();
       return null;
@@ -314,6 +321,7 @@ class GatewayDialer {
       }
       return session;
     } on GatewayException catch (error) {
+      gatewayTraceLog('relay dial FAIL ${error.code} ${error.message}');
       if (!committed && error.code == 'cancelled') return null;
       rethrow;
     } finally {
