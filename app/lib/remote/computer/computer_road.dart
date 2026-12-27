@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dsh_remote/dsh_remote.dart';
+import 'package:dsh_remote/src/gateway/session.dart' show gatewayTrace;
 
 import '../app_monitor.dart';
 import '../ssh/local_forward.dart';
@@ -84,7 +85,11 @@ class LoopbackRoad implements ComputerRoad {
 /// A paired computer: a gateway session, and a local port for each service that ends in a stream
 /// of it. The ports outlive sessions, so what is built on them stays across a reconnect.
 class GatewayRoad implements ComputerRoad {
-  GatewayRoad(this._dial, {this.upgradeToP2p, this.onPath});
+  GatewayRoad(this._dial, {this.upgradeToP2p, this.onPath}) {
+    gatewayTrace = _traceSink;
+  }
+
+  static void _traceSink(String message) => AppMonitor.trace('sess', message);
 
   final Future<GatewaySession> Function() _dial;
 
