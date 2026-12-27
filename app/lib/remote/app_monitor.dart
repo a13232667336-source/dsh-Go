@@ -2,6 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path_provider/path_provider.dart';
+
+import '../diagnostics/app_error_log.dart';
+
 /// Fire-and-forget remote telemetry for connection trouble: small JSON POSTs
 /// to the monitor endpoint. Never throws. Reports are queued in memory and
 /// retried until they go through, so they still arrive after the network
@@ -34,6 +38,54 @@ class AppMonitor {
     } catch (_) {}
   }
 
+  static bool _loaded = false;
+
+  static Future<void> _ensureLoaded() async {
+    if (_loaded) return;
+    _loaded = true;
+    try {
+      final f = await _queueFile();
+      if (!await f.exists()) return;
+      final raw = await f.readAsString();
+      final list = (jsonDecode(raw) as List).cast<String>();
+      if (list.isNotEmpty) {
+        final merged = <String>[...list, ..._queue];
+        _queue
+          ..clear()
+          ..addAll(merged.length > 60 ? merged.sublist(merged.length - 60) : merged);
+      }
+    } catch (_) {}
+  }
+
+  static Future<File> _queueFile() async {
+    final dir = await getApplicationSupportDirectory();
+    return File('${dir.path}/app_monitor_queue.json');
+  }
+
+  static Future<void> _persist() async {
+    try {
+      final f = await _queueFile();
+      await f.writeAsString(jsonEncode(_queue), flush: false);
+    } catch (_) {}
+  }
+
+  static List<Map<String, Object?>> _recentErrors() {
+    try {
+      final list = appErrorLog.snapshot();
+      final tail = list.length > 5 ? list.sublist(list.length - 5) : list;
+      return tail
+          .map((e) => <String, Object?>{
+                'at': e.at.toUtc().toIso8601String(),
+                'source': e.source.name,
+                'message': e.message.length > 600 ? e.message.substring(0, 600) : e.message,
+                'stack': e.stack.length > 800 ? e.stack.substring(0, 800) : e.stack,
+              })
+          .toList();
+    } catch (_) {
+      return const <Map<String, Object?>>[];
+    }
+  }
+
   static void report(String event, Map<String, Object?> data, {bool throttle = true}) {
     try {
       final now = DateTime.now();
@@ -49,19 +101,22 @@ class AppMonitor {
         'osVersion': Platform.operatingSystemVersion,
         'hostname': Platform.localHostname,
         'trace': traceTail(60),
+        'appErrors': _recentErrors(),
         ...data,
       };
-      final stored = <String, Object?>{'event': event, 'at': entry['at'], ...data}..remove('recent')..remove('trace');
+      final stored = <String, Object?>{'event': event, 'at': entry['at'], ...data}..remove('recent')..remove('trace')..remove('appErrors');
       _recent.add(stored);
       if (_recent.length > 40) _recent.removeRange(0, _recent.length - 40);
       _queue.add(jsonEncode(entry));
       if (_queue.length > 60) _queue.removeRange(0, _queue.length - 60);
+      unawaited(_persist());
       unawaited(_flush());
     } catch (_) {}
   }
 
   static Future<void> _flush() async {
     if (_sending) return;
+    await _ensureLoaded();
     _sending = true;
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
     try {
@@ -81,6 +136,7 @@ class AppMonitor {
     } finally {
       _sending = false;
       client.close(force: true);
+      unawaited(_persist());
       if (_queue.isNotEmpty) _scheduleRetry();
     }
   }
