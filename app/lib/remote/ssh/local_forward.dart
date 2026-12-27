@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import '../app_monitor.dart';
 import 'ssh_transport.dart';
 
 /// Opens a channel to the remote `dsh web` over whatever SSH connection is
@@ -26,6 +27,7 @@ class LocalForwarder {
     final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     final forwarder = LocalForwarder._(server, open);
     server.listen(forwarder._accept, onError: (_) {});
+    AppMonitor.trace('fwd', 'bind port=${server.port}');
     return forwarder;
   }
 
@@ -44,7 +46,8 @@ class LocalForwarder {
     final TunnelChannel channel;
     try {
       channel = await _open();
-    } catch (_) {
+    } catch (e) {
+      AppMonitor.trace('fwd', 'accept open FAIL ${e.runtimeType} $e');
       _pending.remove(socket);
       socket.destroy();
       return;
@@ -62,6 +65,7 @@ class LocalForwarder {
   /// Cuts every open connection (SSH is gone; let clients notice now rather
   /// than at their next write).
   void dropConnections() {
+    AppMonitor.trace('fwd', 'dropConnections pending=${_pending.length} pairs=${_pairs.length}');
     for (final socket in _pending) {
       socket.destroy();
     }
