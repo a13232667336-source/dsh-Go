@@ -120,7 +120,7 @@ class DiagnosticsPage extends ConsumerWidget {
         'recent': AppMonitor.recent,
       };
       AppMonitor.report('manual_diagnostic', data, throttle: false);
-      showBriefNotice(context, '已发送诊断给助手（联网即送）');
+      showBriefNotice(context, '诊断已发往云悠（联网即送）');
     }
 
     return AppPage.list(
@@ -173,8 +173,8 @@ class DiagnosticsPage extends ConsumerWidget {
             ),
             ListPageRow(
               icon: AppIcons.send,
-              title: '发送诊断给助手',
-              subtitle: '把这份诊断发到云悠上的助手，手机有网就会立刻送出',
+              title: '发送诊断给云悠助手',
+              subtitle: '发到云悠 dshgozhongji.95209520.xyz；手机有网就立刻送出，不需要电脑能连上',
               onTap: sendDiagnosisToAssistant,
             ),
           ],
