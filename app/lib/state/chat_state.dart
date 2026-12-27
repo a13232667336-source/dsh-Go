@@ -660,7 +660,7 @@ class ChatController extends Notifier<ChatState> {
     Timer? release;
     void releaseLater() {
       release?.cancel();
-      release = Timer(const Duration(seconds: 600), () {
+      release = Timer(const Duration(seconds: 60), () {
         if (_transcript.running || _pending.isNotEmpty || _autoApprove) {
           releaseLater();
         } else {
@@ -2070,7 +2070,7 @@ class ChatController extends Notifier<ChatState> {
     undispose = owner.onDispose(close);
     // Same grace period as a closed chat screen. A lost, superseded HTTP
     // delivery may never acquire a durable identity on this host.
-    deadline = Timer(const Duration(seconds: 600), close);
+    deadline = Timer(const Duration(seconds: 60), close);
     check();
     return close;
   }
