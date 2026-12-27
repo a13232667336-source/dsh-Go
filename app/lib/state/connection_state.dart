@@ -253,6 +253,10 @@ final computerRoadProvider = Provider.autoDispose.family<ComputerRoad?, HostRef>
       );
     }
   }
+  final owned = road;
+  if (owned != null) {
+    ref.onDispose(() => unawaited(owned.close()));
+  }
   return road;
 });
 
@@ -462,7 +466,8 @@ class RemoteConnectionController extends AsyncNotifier<HostConnection?> {
         if (!r.mounted) return;
         final phase = link.status.phase;
         if (phase == HostLinkPhase.reconnecting || phase == HostLinkPhase.failed) {
-          AppMonitor.trace('heal', 'still ${phase.name} 8s after kick -> rebuild link');
+          AppMonitor.trace('heal', 'still ${phase.name} 8s after kick -> rebuild link+road');
+          r.invalidate(computerRoadProvider(host));
           r.invalidate(hostLinkProvider(host));
         }
       });
