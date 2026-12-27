@@ -4,6 +4,7 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:dsh_remote/dsh_remote.dart' show GatewayException;
 
 import '../../l10n/l10n.dart';
+import '../app_monitor.dart';
 import '../link_status.dart';
 import 'computer_road.dart';
 
@@ -113,6 +114,19 @@ class ComputerLink implements HostLink {
   void _emit(HostLinkStatus next) {
     if (_closed && next.phase != HostLinkPhase.idle) return;
     _status = next;
+    final error = next.error;
+    if (error != null && (next.phase == HostLinkPhase.reconnecting || next.phase == HostLinkPhase.failed)) {
+      AppMonitor.report('link_${next.phase.name}', <String, Object?>{
+        'attempt': next.attempt,
+        'errorKind': error.kind.name,
+        'message': error.message,
+        'detail': error.detail,
+        'step': next.step?.name,
+        'completed': next.completed.map((s) => s.name).join(','),
+      });
+    } else if (next.phase == HostLinkPhase.connected) {
+      AppMonitor.report('link_connected', <String, Object?>{'step': next.step?.name});
+    }
     _statuses.add(next);
   }
 
