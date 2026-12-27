@@ -75,7 +75,8 @@ class AppMonitor {
         if (response.statusCode != 200) break;
         _queue.removeAt(0);
       }
-    } catch (_) {
+    } catch (e) {
+      trace('monitor', 'flush FAIL ${e.runtimeType} $e queue=${_queue.length}');
       // offline or server unreachable: keep the queue and retry later
     } finally {
       _sending = false;
