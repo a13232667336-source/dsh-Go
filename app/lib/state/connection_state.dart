@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../desktop/dsh_presence.dart' show dshPresenceProvider;
 import '../l10n/l10n.dart';
+import '../remote/app_monitor.dart';
 import '../remote/computer/computer_link.dart';
 import '../remote/computer/computer_road.dart';
 import '../remote/computer/unified_computer_link.dart';
@@ -461,6 +462,7 @@ class RemoteConnectionController extends AsyncNotifier<HostConnection?> {
         if (!r.mounted) return;
         final phase = link.status.phase;
         if (phase == HostLinkPhase.reconnecting || phase == HostLinkPhase.failed) {
+          AppMonitor.trace('heal', 'still ${phase.name} 8s after kick -> rebuild link');
           r.invalidate(hostLinkProvider(host));
         }
       });
