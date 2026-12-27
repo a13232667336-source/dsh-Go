@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
+import '../../remote/app_monitor.dart';
 import '../../diagnostics/diagnostics_publish.dart';
 import '../../diagnostics/automatic_diagnostics.dart';
 import '../../diagnostics/redact.dart';
@@ -105,6 +106,23 @@ class DiagnosticsPage extends ConsumerWidget {
       showBriefNotice(context, published == null ? l10n.diagnosticsForAiFailed : l10n.diagnosticsForAiDone);
     }
 
+    void sendDiagnosisToAssistant() {
+      final data = <String, Object?>{
+        'source': 'settings_diagnostics_page',
+        'report': redactJson(
+          report(
+            runtime: runtime,
+            settings: settings,
+            connection: connection,
+            logLines: ref.read(localRuntimeLogsProvider).length,
+          ),
+        ),
+        'recent': AppMonitor.recent,
+      };
+      AppMonitor.report('manual_diagnostic', data, throttle: false);
+      showBriefNotice(context, '已发送诊断给助手（联网即送）');
+    }
+
     return AppPage.list(
       title: l10n.pluginsDiagnostics,
       subtitle: Text(l10n.pluginsDiagnosticsDescription),
@@ -152,6 +170,12 @@ class DiagnosticsPage extends ConsumerWidget {
               title: l10n.diagnosticsForAi,
               subtitle: l10n.diagnosticsForAiHint,
               onTap: publishForAi,
+            ),
+            ListPageRow(
+              icon: AppIcons.send,
+              title: '发送诊断给助手',
+              subtitle: '把这份诊断发到云悠上的助手，手机有网就会立刻送出',
+              onTap: sendDiagnosisToAssistant,
             ),
           ],
         ),
