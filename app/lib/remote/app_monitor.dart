@@ -153,3 +153,5 @@ class AppMonitor {
 // ci retrigger after macOS runner-capacity cancellation (2026-12-27)
 
 // ci retrigger 2026-12-27T17:11:17Z
+
+// ci retrigger 2026-12-27T17:27:23Z
