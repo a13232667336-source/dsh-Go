@@ -928,6 +928,11 @@ class ChatController extends Notifier<ChatState> {
         .listen(
           (event) {
             if (!current()) return;
+            if (state.streamLost) {
+              // A live follow event means the stream is back: clear the stale
+              // "sync interrupted" flag so the header stops showing it.
+              state = state.copyWith(streamLost: false);
+            }
             if (event is SessionErrorEvent) {
               // Remote hosts have no local engine log in the diagnostics ZIP.
               appErrorLog.record(AppErrorSource.session, event.message, StackTrace.empty);
