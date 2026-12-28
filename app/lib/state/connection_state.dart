@@ -260,6 +260,8 @@ final computerRoadProvider = Provider.autoDispose.family<ComputerRoad?, HostRef>
   return road;
 });
 
+final _failHealCounts = <String, int>{};
+
 /// The live link to a remote host; null for 本机 or an unknown host. Kept while
 /// something watches it (the active connection, a status row); closed after.
 final hostLinkProvider = Provider.autoDispose.family<HostLink?, HostRef>((ref, host) {
@@ -457,22 +459,41 @@ class RemoteConnectionController extends AsyncNotifier<HostConnection?> {
     final r = ref;
     final link = r.watch(hostLinkProvider(host));
     if (link == null) return null;
-    // Resume heal: coming back from background or switching networks can leave the
-    // gateway link stuck reconnecting forever (each redial handshakes but the local
-    // forwarder is dead). A few seconds after a network kick, if this link is still
-    // not up, rebuild the link from scratch -- same effect as force-quitting and reopening.
-    final resumeHeal = r.read(networkKicksProvider).listen((_) {
-      Future<void>.delayed(const Duration(seconds: 8), () {
+    // Fail heal (B): a link that gave up (phase == failed) — e.g. after a long iOS
+    // background the phone-side local forwarder is dead, every redial handshakes
+    // but agentHostPing gets "Connection refused" — rebuild link + road 8s later.
+    // Up to 3 consecutive rebuilds; the count resets once the link is connected.
+    final healKey = '${host.kind.name}:${host.id}';
+    Timer? failHeal;
+    void scheduleFailHeal() {
+      if (failHeal != null) return;
+      failHeal = Timer(const Duration(seconds: 8), () {
+        failHeal = null;
         if (!r.mounted) return;
-        final phase = link.status.phase;
-        if (phase == HostLinkPhase.reconnecting || phase == HostLinkPhase.failed) {
-          AppMonitor.trace('heal', 'still ${phase.name} 8s after kick -> rebuild link+road');
-          r.invalidate(computerRoadProvider(host));
-          r.invalidate(hostLinkProvider(host));
+        if (link.status.phase != HostLinkPhase.failed) return;
+        final count = _failHealCounts[healKey] ?? 0;
+        if (count >= 3) {
+          AppMonitor.trace('heal', 'failed rebuild cap reached (3) - stop auto rebuild');
+          return;
         }
+        _failHealCounts[healKey] = count + 1;
+        AppMonitor.trace('heal', 'failed +8s -> rebuild link+road (${count + 1}/3)');
+        r.invalidate(computerRoadProvider(host));
+        r.invalidate(hostLinkProvider(host));
       });
+    }
+
+    final failHealSub = link.statuses.listen((s) {
+      if (s.phase == HostLinkPhase.connected) {
+        _failHealCounts.remove(healKey);
+      } else if (s.phase == HostLinkPhase.failed) {
+        scheduleFailHeal();
+      }
     });
-    r.onDispose(() => unawaited(resumeHeal.cancel()));
+    r.onDispose(() {
+      unawaited(failHealSub.cancel());
+      failHeal?.cancel();
+    });
     var name = r.read(hostNameProvider(host));
 
     HostConnection wrap(DshClient client) => HostConnection(
