@@ -362,12 +362,18 @@ final hostLinkProvider = Provider.autoDispose.family<HostLink?, HostRef>((ref, h
       // controller: Riverpod's auto-retry rebuilds that controller after a
       // failure, which would cancel a timer held in its build.)
       final healKey = '${host.kind.name}:${host.id}';
+      AppMonitor.trace('heal', 'fail-heal watcher attached kind=${host.kind.name}');
       Timer? failHeal;
       void scheduleFailHeal() {
         if (failHeal != null) return;
+        AppMonitor.trace('heal', 'scheduled 8s (phase=${link.status.phase.name})');
         failHeal = Timer(const Duration(seconds: 8), () {
           failHeal = null;
-          if (!ref.mounted) return;
+          if (!ref.mounted) {
+            AppMonitor.trace('heal', 'timer: provider unmounted');
+            return;
+          }
+          AppMonitor.trace('heal', 'timer fired phase=${link.status.phase.name}');
           if (link.status.phase == HostLinkPhase.connected) return;
           final count = _failHealCounts[healKey] ?? 0;
           if (count >= 3) {
